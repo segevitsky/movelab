@@ -20,7 +20,7 @@ declare class ScreenRecorderNative extends NativeModule {
   screenInfo(): { width: number; height: number; scale: number };
 }
 
-export const SCREEN_RECORDER_SUPPORTED = Platform.OS === 'ios';
+export const SCREEN_RECORDER_SUPPORTED = Platform.OS === 'ios' || Platform.OS === 'android';
 export const ScreenRecorder: ScreenRecorderNative = SCREEN_RECORDER_SUPPORTED
   ? requireNativeModule<ScreenRecorderNative>('ScreenRecorder')
   : unsupportedModule<ScreenRecorderNative>('ScreenRecorder', { isAvailable: () => false, isRecording: () => false } as Partial<ScreenRecorderNative>);

@@ -104,6 +104,10 @@
       [
         "expo-sharing",
         {
+          "android": {
+            "enabled": true,
+            "singleShareMimeTypes": ["text/plain", "video/*"]
+          },
           "ios": {
             "enabled": true,
             "appGroupId": "group.com.segev.movelab",

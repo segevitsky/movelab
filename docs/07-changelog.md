@@ -3,6 +3,27 @@
 _What was done, when, and what is open. Newest first. Keep entries short; details live in the phase docs,
 `docs/06-design-direction.md` and the commit history (`git log --format='%ad %s' --date=short`)._
 
+## 2026-12-01 (Monday) — Instagram capture on Android; phone re-signed
+Owner: "do u have an apk for my wife with screen recording and what we did?" → "do instagram as well".
+- **Android screen recorder** (`modules/screen-recorder/android`, Kotlin): MediaProjection mirrored onto a MediaRecorder
+  surface (H.264, 30 fps, long side ≤ 1920, video only), inside a foreground service of type *mediaProjection* — Android 14+
+  only hands the projection to a running foreground service, so the recorder lives in `ScreenRecordService` and the
+  module talks to it through its companion. Same JS surface as ReplayKit (`start` / `stop` / `discard` / `isRecording` /
+  `screenInfo`); `start()` goes through the system consent dialog every time (the token is single-use). Found on the
+  emulator: Android 14+ defaults the dialog to "A single app", which then asks the user to pick one and does not list
+  MoveLab itself → the request now asks for the whole display (`MediaProjectionConfig.createConfigForDefaultDisplay()`),
+  one tap on "Start". A recording the system ends on its own (status-bar stop, screen lock) is kept for the next `stop()`.
+- **Share into MoveLab from Instagram on Android**: `SEND` intent filters (`text/plain`, `video/*`) via expo-sharing's
+  Android option in `app.json` (+ `share_into_scheme` string); the existing `useSharedPayloads` / `expo-sharing` route
+  handle the link. The Add sheet's "Paste an Instagram link" works on Android now (the iPhone-only alert is gone).
+- Verified end to end on the Android 35 emulator: shared link → Capture (embed plays under the desktop UA) → "Model it"
+  → consent → recording (cast icon) → stop → Review: 67/67 frames, the wall plank found, tagged `core` + `wall`, wall
+  drawn behind the figure, 862×1078 crop from the video rect. (The emulator's recorder only kept ~5 fps; a phone records 30.)
+- APKs on the Desktop: `MoveLab-0.0.5-walls.apk` (walls/bars, Photos/camera capture) and `MoveLab-0.0.6-instagram.apk`
+  (the above). iPhone re-signed (profile to 2026-12-04); Apple Developer enrollment still pending.
+- Open: real-phone speed; APK size (260 MB, models bundled); app audio is not recorded (never needed); the Instagram
+  *page* mode on Android shares the WebView's cookie jar, so the owner's wife logs in once in the app's Login screen.
+
 ## 2026-11-17 (Tuesday) — walls and bars from the body; Android capture port in progress
 Owner: "u can do all android captures, and than move on to the walls and bars and well test it all together".
 - **Walls and bars** (`src/pipeline/support.ts`, commit `e4780f5`): never seen, inferred from where the body holds

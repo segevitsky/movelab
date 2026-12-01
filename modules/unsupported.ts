@@ -1,6 +1,6 @@
 /**
- * Stand-in for a native module on a platform where it is not built yet (Android: pose + screen recorder
- * are iOS-only until the Kotlin ports land, see plan Phase 9). Every method throws a clear error instead of
+ * Stand-in for a native module on a platform where it is not built (web; pose + screen recorder have
+ * Kotlin ports since Phase 9). Every method throws a clear error instead of
  * the app crashing at import time; `addListener` returns a no-op subscription so screens can mount.
  */
 export class UnsupportedModuleError extends Error {

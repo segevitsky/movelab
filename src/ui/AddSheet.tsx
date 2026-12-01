@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Alert, Platform } from 'react-native';
+import { Alert } from 'react-native';
 import { useRouter } from 'expo-router';
 import * as ImagePicker from 'expo-image-picker';
 import { parseReel } from '../capture/embed';
@@ -14,8 +14,6 @@ export function AddSheet({ visible, onClose }: { visible: boolean; onClose: () =
   const router = useRouter();
   const [link, setLink] = useState(false);
   const noPose = () => Alert.alert('Not on this platform yet', 'Turning a video into a figure is not available here yet. You can still receive workouts and build your own from the library.');
-  // the reel capture records a logged-in WebView with the iOS screen recorder; Android has no port of it yet
-  const noLink = () => Alert.alert('Not on Android yet', 'Reel links are captured on iPhone for now. On Android, record with the camera or pick a video from your gallery.');
 
   const fromPhotos = async () => {
     if (!POSE_SUPPORTED) return noPose();
@@ -37,7 +35,6 @@ export function AddSheet({ visible, onClose }: { visible: boolean; onClose: () =
     const r = parseReel(url.trim());
     if (!r) { Alert.alert('Not a reel link', 'Paste an Instagram reel or post link.'); return; }
     if (!POSE_SUPPORTED) return noPose();
-    if (Platform.OS === 'android') return noLink();
     setLink(false); onClose();
     router.push({ pathname: '/capture', params: { code: r.code, kind: r.kind, url: url.trim() } });
   };
@@ -47,7 +44,7 @@ export function AddSheet({ visible, onClose }: { visible: boolean; onClose: () =
       <Sheet visible={visible && !link} onClose={onClose} title="Add an exercise">
         <OptionRow icon="videocam-outline" label="Record with the camera" caption="Film yourself or a friend; the video is deleted after processing" onPress={fromCamera} />
         <OptionRow icon="images-outline" label="Pick a video from Photos" caption="A reel you saved or any clip" onPress={fromPhotos} />
-        <OptionRow icon="logo-instagram" label="Paste an Instagram link" caption={Platform.OS === 'ios' ? 'Or share the reel to MoveLab from Instagram' : undefined} onPress={() => setLink(true)} />
+        <OptionRow icon="logo-instagram" label="Paste an Instagram link" caption="Or share the reel to MoveLab from Instagram" onPress={() => setLink(true)} />
         <OptionRow icon="create-outline" label="Type it in" caption="Name and tags, no figure" onPress={() => { onClose(); router.push('/exercise/new'); }} />
       </Sheet>
       <PromptSheet visible={link} title="Instagram link" placeholder="https://www.instagram.com/reel/…" confirm="Open" onConfirm={fromLink} onClose={() => setLink(false)} />

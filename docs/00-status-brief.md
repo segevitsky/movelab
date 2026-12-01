@@ -23,10 +23,10 @@ him. Specs: `docs/01-product-spec.md` (what/why), `docs/02-architecture.md` (how
 | 7 — goals as drill ladders + feedback adaptation | **built** (2026-10-28) | `docs/phase7-results.md` |
 | 8 — AI remix | not started (needs the optional text-only backend) | plan |
 | UI design pass | **done** (2026-11-01): dark tokens, primitives, Library/Player/Today/saved-workout, share-as-GIF | `docs/06-design-direction.md` |
-| 9 — Android | **capture ported** (2026-11-17): Kotlin pose module (MediaPipe + RTMW/ONNX Runtime), camera / Photos capture verified on the emulator; APK 0.0.4 (≈ 260 MB, models bundled); real-phone speed unmeasured; reel links + Vision stay iOS | plan Phase 9 |
+| 9 — Android | **capture ported** (2026-11-17, Instagram 2026-12-01): Kotlin pose module (MediaPipe + RTMW/ONNX Runtime), MediaProjection screen recorder + share-into, camera / Photos / reel-link capture verified on the emulator; APK 0.0.6 (≈ 260 MB, models bundled); real-phone speed unmeasured; Vision stays iOS | plan Phase 9 |
 | 13 — capture quality | **in progress** (2026-11-04): raw captures + fixtures, scene cuts + restart prefix, kneeling contacts + depth term, held limbs ≤ 2 s, full-screen preview | plan Phase 13 |
 | 14 — 3D view for frontal reels | **built, opt-in** (2026-11-04): 3D track stored, floor levelled in 3D, "3/4 view" chip per card (never a default — owner found it distorted on a standing drill); legs on kneeling floor work still limited by MediaPipe | plan Phase 14 |
-| 15 — uploads + sharing workouts | **built** (2026-11-08): Add sheet (camera / Photos / link / manual), `.movelab` workout files shared phone-to-phone and imported on open, library long-press menu; Android receives + builds, no capture yet | plan Phase 15 |
+| 15 — uploads + sharing workouts | **built** (2026-11-08): Add sheet (camera / Photos / link / manual), `.movelab` workout files shared phone-to-phone and imported on open, library long-press menu; Android receives + builds | plan Phase 15 |
 | 17 — whole-body model | **shipped** (2026-11-10): RTMW on device (ANE, 7 ms/fr) + MediaPipe 3D, pipeline re-tuned; owner: "good tracking, much clearer". Step 3 (2026-11-13): finger joints + small toes drawn, feet pin-offset fix | plan Phase 17 |
 | Walls and bars | **built** (2026-11-17): inferred from where the body holds still (`src/pipeline/support.ts`), slab / rod behind the figure, equipment suggested; owner test pending | plan Phase 17 step 4 |
 | Owner's session notes | workout builder wizard + drag-to-reorder (next), bold design pass v2, balanced-workout standards (to discuss) | `docs/07-changelog.md` |
@@ -44,7 +44,8 @@ iOS only) · Dev (export/import library JSON, demo workout, lab reels, status). 
   logged in to Instagram himself (his own session; the app never touches credentials, never automates) →
   in-app ▶ Play → **ReplayKit** screen recording → MediaPipe. The public *embed* URL only plays inline for
   some reels (ones already in his feed), so it's a convenience, not the main road. Fallback: iOS screen
-  recording + "pick from Photos". Share extension shipped in Phase 4 (expo-sharing share-into).
+  recording + "pick from Photos". Share extension shipped in Phase 4 (expo-sharing share-into). Android: the same
+  route with MediaProjection instead of ReplayKit (2026-12-01); the system consent dialog shows on every recording.
 - **Pose model:** MediaPipe Pose Landmarker **heavy**, VIDEO mode, **GPU delegate** — 98.3 % frames with a
   person, 7 ms/frame on iPhone 17 Pro Max (CPU 18 ms). Apple Vision 2D is a sanity-check second opinion
   only (95.5 %, no feet, no 3D). 33 landmarks incl. heels + toes; **MediaPipe-33 order everywhere**.
@@ -89,7 +90,7 @@ Personal-Team signature lasts 7 days (first installed 2026-10-28 → re-sign by 
 build replaces the dev build; reinstall the dev build (`npx expo run:ios --device`) for live development.
 
 ## Android (Phase 9) — toolchain installed 2026-11-01
-JS side is Android-ready (pose + recorder are stand-ins there; capture is hidden). Installed: Temurin 17
+Pose + screen recorder have Kotlin ports (`modules/*/android`); capture works on Android. Installed: Temurin 17
 (`/usr/libexec/java_home -v 17`), SDK at `/opt/homebrew/share/android-commandlinetools` (platform 35,
 build-tools 35.0.0, NDK 27.1, cmake), `adb`. Not in the shell profile — export per call:
 ```

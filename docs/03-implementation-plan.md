@@ -157,8 +157,8 @@ Acceptance
 ---
 
 ## Phase 9 — Android, player-first (started 2026-11-01)
-Goal: the owner can run his library and workouts on an Android phone. Capture stays iOS-only until the
-Kotlin ports land (parking lot). Steps:
+Goal: the owner can run his library and workouts on an Android phone. Capture (camera / Photos / Instagram) is
+ported since 2026-12-01. Steps:
 1. **JS runs on Android without the iOS-only natives.** `modules/pose` and `modules/screen-recorder` resolve to
    an "unsupported" stand-in on Android (clear error per call, no crash at import); capture entry points are
    hidden there. ✅ 2026-11-01
@@ -173,10 +173,14 @@ Kotlin ports land (parking lot). Steps:
    CPU fallback at creation and on the first failed run), RTMW whole-body through ONNX Runtime 1.20 (NNAPI → CPU),
    MediaMetadataRetriever frame reader, scene analysis + scene diff ports; same JSON as iOS. Camera and Photos
    capture on Android; verified on the emulator (one push exercise with fingers from the owner's lying drill).
-   Open: speed on a real phone (emulator software path: 309 ms/fr whole-body); reel links need the MediaProjection
-   screen recorder + share intent from Instagram (still iOS-only); no Vision second opinion; APK ≈ 260 MB with the
-   models bundled (Play Store later: asset packs or a one-time model download). Release minification must stay off
-   (MediaPipe reflection / stack walking break under R8).
+   Open: speed on a real phone (emulator software path: 309 ms/fr whole-body); no Vision second opinion; APK ≈ 260 MB
+   with the models bundled (Play Store later: asset packs or a one-time model download). Release minification must stay
+   off (MediaPipe reflection / stack walking break under R8).
+6. **Instagram capture ✅ 2026-12-01** (`modules/screen-recorder/android`, Kotlin): MediaProjection → MediaRecorder inside a
+   foreground service of type mediaProjection (Android 14+ requirement), whole-display request (the "single app" default
+   dead-ends: MoveLab is not in its picker), same JS surface as ReplayKit; `SEND` share filters for links and videos through
+   expo-sharing's Android option. Verified on the emulator: shared link → Capture → record → Review found the wall plank.
+   APK `MoveLab-0.0.6-instagram.apk`.
 
 Acceptance: an Android phone imports an iPhone export and plays a generated workout end-to-end; `npm test`
 and `npm run typecheck` green; iOS unchanged.

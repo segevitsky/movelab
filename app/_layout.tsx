@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { ActivityIndicator, AppState, I18nManager, Linking, Text, View } from 'react-native';
+import { ActivityIndicator, AppState, I18nManager, Linking, Platform, Text, View } from 'react-native';
 import { isWorkoutFileUrl } from '../src/db/workoutPackage';
 
 // The UI is English/LTR; on Hebrew devices iOS would mirror rows (close buttons end up on the far edge).
@@ -21,22 +21,23 @@ function useSharedPayloads(enabled: boolean) {
   const router = useRouter();
   useEffect(() => {
     if (!enabled) return;
-    const handle = () => {
+    const handle = (why: string) => {
       let payloads: ReturnType<typeof Sharing.getSharedPayloads> = [];
-      try { payloads = Sharing.getSharedPayloads(); } catch { return; }
+      try { payloads = Sharing.getSharedPayloads(); } catch (e) { console.log('share-into:', why, 'getSharedPayloads failed', String(e)); return; }
       if (!payloads.length) return;
       try { Sharing.clearSharedPayloads(); } catch {}
       const p = payloads[0];
       const val = String(p.value ?? '');
       const reel = parseReel(val);
+      console.log('share-into:', why, p.shareType, reel ? `reel ${reel.code}` : val.slice(0, 80));
       if (reel) {
         router.push({ pathname: '/capture', params: { code: reel.code, kind: reel.kind, url: val } });
       } else if (p.shareType === 'video' || p.shareType === 'file' || /\.(mp4|mov)$/i.test(val)) {
         router.push({ pathname: '/review', params: { uri: val, title: 'shared video' } });
       }
     };
-    handle();
-    const sub = AppState.addEventListener('change', (st) => { if (st === 'active') handle(); });
+    handle('mount');
+    const sub = AppState.addEventListener('change', (st) => { if (st === 'active') handle('active'); });
     return () => sub.remove();
   }, [enabled]);
 }
@@ -57,7 +58,10 @@ export default function Layout() {
   const router = useRouter();
   const { success, error } = useDbMigrations();
   const [seeded, setSeeded] = useState(false);
-  useSharedPayloads(!!success && seeded);
+  // Android always routes a share to app/expo-sharing.tsx (expo-sharing turns the SEND intent into a
+  // movelab://expo-sharing URL, cold and warm); that screen owns the payload there. Consuming it here as well made
+  // the screen find nothing and replace Capture with the Library (owner's wife's phone + emulator, 2026-12-09).
+  useSharedPayloads(!!success && seeded && Platform.OS !== 'android');
   useWorkoutFiles(!!success && seeded);
   useEffect(() => {
     if (error) console.error('db: migration error', error);

@@ -180,7 +180,8 @@ ported since 2026-12-01. Steps:
    foreground service of type mediaProjection (Android 14+ requirement), whole-display request (the "single app" default
    dead-ends: MoveLab is not in its picker), same JS surface as ReplayKit; `SEND` share filters for links and videos through
    expo-sharing's Android option. Verified on the emulator: shared link → Capture → record → Review found the wall plank.
-   APK `MoveLab-0.0.6-instagram.apk`.
+   APK `MoveLab-0.0.6-instagram.apk`. **2026-12-09:** share-into into the *running* app fixed (the layout's resume
+   handler raced the `expo-sharing` route; on Android the route is the only consumer now) — APK 0.0.7.
 
 Acceptance: an Android phone imports an iPhone export and plays a generated workout end-to-end; `npm test`
 and `npm run typecheck` green; iOS unchanged.

@@ -3,6 +3,19 @@
 _What was done, when, and what is open. Newest first. Keep entries short; details live in the phase docs,
 `docs/06-design-direction.md` and the commit history (`git log --format='%ad %s' --date=short`)._
 
+## 2026-12-09 (Tuesday) — Android share-into fixed on the owner's wife's phone
+Owner: "i get it on the share menu but when sharing nothin happens. checked on two videos".
+- Reproduced on the emulator: sharing a reel link while MoveLab was already open brought it to the front on the
+  Library. Chain on Android: expo-sharing turns the SEND intent into a `movelab://expo-sharing` URL event (cold and
+  warm) → expo-router lands on `app/expo-sharing.tsx`. But the layout's `useSharedPayloads` (app-resume handler, added
+  for iOS) consumed the payload first and pushed Capture; the sharing screen then found nothing and `replace`d the top
+  screen with the Library — Capture never showed. `router.back()` from that screen does nothing either (stuck on
+  "Opening the shared reel…"). Fix: on Android the sharing screen is the only consumer (`useSharedPayloads` is iOS-only
+  now); the screen steps back instead of replacing when it has nothing. Verified cold and warm on the emulator (two
+  different reels, Capture each time). APK `MoveLab-0.0.7-instagram-fix.apk`.
+- Still unknown from the owner's report: "I don't see the record screen / record yourself and capture" — asked for a
+  screenshot of the + sheet; the emulator's 0.0.6 shows all four rows.
+
 ## 2026-12-01 (Monday) — Instagram capture on Android; phone re-signed
 Owner: "do u have an apk for my wife with screen recording and what we did?" → "do instagram as well".
 - **Android screen recorder** (`modules/screen-recorder/android`, Kotlin): MediaProjection mirrored onto a MediaRecorder

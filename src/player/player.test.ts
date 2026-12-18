@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { PRESET_FRAMEWORKS } from '../db/seed';
 import { buildTimeline, totalTimelineSeconds, type TimelineItem } from './timeline';
-import { back, backBlock, createPlayer, pause, play, plus, skip, skipBlock, tick, workProgress } from './machine';
+import { back, backBlock, backRound, createPlayer, pause, play, plus, skip, skipBlock, skipRound, tick, workProgress } from './machine';
 
 const segev = PRESET_FRAMEWORKS.find((f) => f.id === 'preset-segev-3x6')!;
 const items: TimelineItem[] = [];
@@ -80,6 +80,28 @@ describe('player machine', () => {
     expect(s.remainingMs).toBe(1000);
     s = plus(s, 15);
     expect(s.remainingMs).toBe(16000);
+  });
+});
+
+describe('rounds', () => {
+  it('skipRound / backRound move between rounds inside a section and fall back to sections at the edges', () => {
+    const steps = buildTimeline(items, segev.blocks);
+    let s = play(createPlayer(steps));
+    s = skipBlock(s).state; // start of the rounds section, round 1
+    const at = () => s.steps[s.index] as any;
+    expect(at().blockId).toBe('rounds'); expect(at().round).toBe(1);
+    s = skipRound(s).state; expect(at().round).toBe(2);
+    s = skipRound(s).state; expect(at().round).toBe(3);
+    const r3 = s.index;
+    s = skip(s).state; s = skip(s).state; // deep into round 3
+    s = backRound(s).state; expect(s.index).toBe(r3); // first: start of this round
+    s = backRound(s).state; expect(at().round).toBe(2); // then the previous round
+    s = backRound(s).state; s = backRound(s).state; // round 1 → previous section
+    expect(at().blockId).toBe('warmup');
+    // last round of the last section: skipRound never ends the workout
+    let last = play(createPlayer(steps));
+    for (let g = 0; g < 20; g++) { const n = skipRound(last).state; if (n.index === last.index) break; last = n; }
+    expect(last.finished).toBe(false);
   });
 });
 

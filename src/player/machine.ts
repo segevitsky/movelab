@@ -93,3 +93,36 @@ export function skipBlock(s: PlayerState): { state: PlayerState; events: PlayerE
   }
   return { state: s, events };
 }
+
+/** First step of the round that step i belongs to (the rest / get-ready before its first drill). */
+function roundStart(s: PlayerState, i: number): number {
+  const st = s.steps[i];
+  if (st.kind === 'done') return i;
+  let j = i;
+  while (j > 0) { const p = s.steps[j - 1]; if (p.kind === 'done' || p.blockId !== st.blockId || p.round !== st.round) break; j--; }
+  return j;
+}
+/** Jump to the next round of this section; on the last round, to the next section (no-op when nothing is left). */
+export function skipRound(s: PlayerState): { state: PlayerState; events: PlayerEvent[] } {
+  const events: PlayerEvent[] = [];
+  const cur = s.steps[s.index];
+  if (cur.kind === 'done') return { state: s, events };
+  for (let i = s.index + 1; i < s.steps.length; i++) {
+    const st = s.steps[i];
+    if (st.kind === 'done') break;
+    if (st.blockId !== cur.blockId) break;
+    if (st.round > cur.round) return { state: enter(s, i, events), events };
+  }
+  return skipBlock(s);
+}
+/** Back to the start of this round; already there → the previous round; on round 1 → the previous section. */
+export function backRound(s: PlayerState): { state: PlayerState; events: PlayerEvent[] } {
+  const events: PlayerEvent[] = [];
+  const cur = s.steps[s.index];
+  if (cur.kind === 'done') return { state: s, events };
+  const start = roundStart(s, s.index);
+  if (start < s.index) return { state: enter(s, start, events), events };
+  const prev = start - 1;
+  if (prev >= 0) { const p = s.steps[prev]; if (p.kind !== 'done' && p.blockId === cur.blockId) return { state: enter(s, roundStart(s, prev), events), events }; }
+  return backBlock(s);
+}

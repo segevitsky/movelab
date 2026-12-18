@@ -15,7 +15,7 @@ import { schema } from '../../src/db';
 import type { Exercise } from '../../src/db/schema';
 import type { SessionFeedback, SessionStats } from '../../src/db/types';
 import { FigurePlayer } from '../../src/figure';
-import { back, backBlock, createPlayer, pause, play, plus, skip, skipBlock, tick, workProgress, type PlayerState } from '../../src/player/machine';
+import { back, backRound, createPlayer, pause, play, plus, skip, skipRound, tick, workProgress, type PlayerState } from '../../src/player/machine';
 import { buildTimeline, totalTimelineSeconds, type Step } from '../../src/player/timeline';
 import { Button, Chip, IconButton } from '../../src/ui/Button';
 import { BigTimer } from '../../src/ui/BigTimer';
@@ -215,8 +215,9 @@ export default function Player() {
   figH = Math.round(Math.max(H * 0.36, Math.min(figH, stageW * 1.25)));
   const timerState = !state.playing ? 'paused' : isRest ? 'rest' : 'work';
   const stepProgress = Math.max(0, Math.min(1, 1 - state.remainingMs / Math.max(1, step.seconds * 1000)));
-  const canBackBlock = backBlock(state).state.index !== state.index;
-  const canSkipBlock = skipBlock(state).state.index !== state.index;
+  // the section pill moves by round when the section has rounds, by section otherwise (owner 2026-12-18: "move between rounds")
+  const canSkipRound = skipRound(state).state.index !== state.index;
+  const canBackRound = backRound(state).state.index !== state.index;
   const eyebrow = step.kind === 'work' ? `${step.label}${ex?.pattern ? ` · ${ex.pattern}` : ''}` : step.kind === 'rest' ? 'Rest' : step.kind === 'ready' ? 'Get ready' : step.label;
   const eyebrowColor = step.kind === 'work' && ex?.pattern ? patternColor[ex.pattern] : isRest ? colors.rest : colors.muted;
   const headline = isRest ? (ex ? `Next · ${ex.name}` : '') : ex?.name ?? '';
@@ -226,12 +227,12 @@ export default function Player() {
     <View style={styles.root}>
       <View style={[styles.top, { paddingTop: insets.top + 4 }]}>
         <IconButton icon="close" size={hit.min} onPress={confirmLeave} />
-        <SwipeNav style={styles.sectionPill} onNext={() => { if (canSkipBlock) { Haptics.selectionAsync().catch(() => {}); act(skipBlock); } }} onBack={() => { if (canBackBlock) { Haptics.selectionAsync().catch(() => {}); act(backBlock); } }}>
-          <Pressable onPress={() => { Haptics.selectionAsync().catch(() => {}); act(backBlock); }} hitSlop={8} disabled={!canBackBlock} style={[styles.sectionArrow, !canBackBlock && { opacity: 0 }]} accessibilityLabel="Previous section">
+        <SwipeNav style={styles.sectionPill} onNext={() => { if (canSkipRound) { Haptics.selectionAsync().catch(() => {}); act(skipRound); } }} onBack={() => { if (canBackRound) { Haptics.selectionAsync().catch(() => {}); act(backRound); } }}>
+          <Pressable onPress={() => { Haptics.selectionAsync().catch(() => {}); act(backRound); }} hitSlop={8} disabled={!canBackRound} style={[styles.sectionArrow, !canBackRound && { opacity: 0 }]} accessibilityLabel="Previous round">
             <DirectionalIcon name="play-back" size={16} color={colors.inkSoft} />
           </Pressable>
           <Text style={styles.blockText} numberOfLines={1}>{block?.name}{block && block.rounds > 1 && step.kind !== 'done' ? ` · ${step.round}/${block.rounds}` : ''}</Text>
-          <Pressable onPress={() => { Haptics.selectionAsync().catch(() => {}); act(skipBlock); }} hitSlop={8} disabled={!canSkipBlock} style={[styles.sectionArrow, !canSkipBlock && { opacity: 0 }]} accessibilityLabel="Next section">
+          <Pressable onPress={() => { Haptics.selectionAsync().catch(() => {}); act(skipRound); }} hitSlop={8} disabled={!canSkipRound} style={[styles.sectionArrow, !canSkipRound && { opacity: 0 }]} accessibilityLabel="Next round">
             <DirectionalIcon name="play-forward" size={16} color={colors.inkSoft} />
           </Pressable>
         </SwipeNav>
@@ -276,9 +277,9 @@ export default function Player() {
         return <ExercisePicker visible title={`Swap "${tEx?.name ?? ''}" for…`} exercises={allEx} preferTags={tags} onPick={swapCurrent} onClose={() => setSwapOpen(false)} />;
       })()}
       <View style={[styles.controls, { paddingBottom: insets.bottom + space.m }]}>
-        <IconButton icon="play-skip-back" size={hit.control} onPress={() => { Haptics.selectionAsync().catch(() => {}); act(back); }} />
+        <IconButton icon="play-skip-back" size={hit.control} onPress={() => { Haptics.selectionAsync().catch(() => {}); act(back); }} onLongPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {}); act(backRound); }} />
         <IconButton icon={state.playing ? 'pause' : 'play'} size={hit.primary} primary onPress={() => { Haptics.selectionAsync().catch(() => {}); act((s) => (s.playing ? pause(s) : play(s))); }} />
-        <IconButton icon="play-skip-forward" size={hit.control} onPress={skipNow} />
+        <IconButton icon="play-skip-forward" size={hit.control} onPress={skipNow} onLongPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {}); act(skipRound); }} />
       </View>
     </View>
   );

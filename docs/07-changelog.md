@@ -10,6 +10,10 @@ cause we can't see the drill"; "a click on next ends the workout which is probab
   (`plus` clamps — cutting short is what skip is for). The long-press "jump a section" on the small skip/back
   buttons is gone (a held tap on next with one section left ended the workout) and `skipBlock` is a no-op when
   there is no next section (the section arrow hides). Tests for both.
+  **Later the same day**, owner: "I want the option to move between rounds and you removed it" → the section pill's
+  arrows / swipe and the long-press on the small skip/back buttons now move by *round* (`skipRound` / `backRound`:
+  next round, or the next section after the last round; back to the start of this round, then the previous round,
+  then the previous section). Never ends the workout. Tests.
 - **Dose with the drill moving** (`src/ui/DosageSheet.tsx`): the builder's Dose step lists drills as rows (figure,
   dose, ≈ seconds) and a tap opens a sheet with the drill playing, For time / For reps, −/+ (5 s / 1 rep), presets,
   "each side", and what it comes to in the workout (tempo from the reel when known). The saved-workout screen's

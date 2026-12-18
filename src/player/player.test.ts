@@ -73,6 +73,14 @@ describe('player machine', () => {
     expect(s.remainingMs).toBe(s.steps[idx].seconds * 1000);
     expect(workProgress(s).total).toBe(items.length);
   });
+  it('minus never takes a step below one second', () => {
+    let s = play(createPlayer(steps));
+    s = tick(s, 4000).state; // 6 s left of the 10 s get-ready
+    s = plus(s, -15);
+    expect(s.remainingMs).toBe(1000);
+    s = plus(s, 15);
+    expect(s.remainingMs).toBe(16000);
+  });
 });
 
 describe('sections', () => {
@@ -89,6 +97,12 @@ describe('sections', () => {
     s = backBlock(s).state;
     expect(s.index).toBe(0); // then: start of the previous section (warm-up)
     expect(backBlock(s).state.index).toBe(0); // and never below 0
+    // "next section" with no section left is a no-op, never the end of the workout
+    let last = s;
+    for (let guard = 0; guard < 10; guard++) { const n = skipBlock(last).state; if (n.index === last.index) break; last = n; }
+    expect(last.finished).toBe(false);
+    expect(skipBlock(last).state.index).toBe(last.index);
+    expect(skipBlock(last).events).toHaveLength(0);
     const skipped = buildTimeline(items, segev.blocks, { blockOverrides: { warmup: { skipped: true }, rounds: { rounds: 2 } } });
     expect(skipped.some((st) => st.kind !== 'done' && st.blockId === 'warmup')).toBe(false);
     expect(skipped.filter((st) => st.kind === 'work' && st.blockId === 'rounds').length).toBe(2 * items.filter((i) => i.blockId === 'rounds' && i.round === 1).length);

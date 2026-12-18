@@ -13,11 +13,11 @@ import { ExercisePicker } from '../../src/ui/ExercisePicker';
 import type { FrameworkBlocks } from '../../src/db/types';
 import { schema } from '../../src/db';
 import type { Exercise } from '../../src/db/schema';
-import type { SessionFeedback } from '../../src/db/types';
+import type { SessionFeedback, SessionStats } from '../../src/db/types';
 import { FigurePlayer } from '../../src/figure';
 import { back, backBlock, createPlayer, pause, play, plus, skip, skipBlock, tick, workProgress, type PlayerState } from '../../src/player/machine';
 import { buildTimeline, totalTimelineSeconds, type Step } from '../../src/player/timeline';
-import { Button, IconButton } from '../../src/ui/Button';
+import { Button, Chip, IconButton } from '../../src/ui/Button';
 import { BigTimer } from '../../src/ui/BigTimer';
 import { DirectionalIcon } from '../../src/ui/primitives';
 import Animated, { FadeIn, ZoomIn } from 'react-native-reanimated';
@@ -46,6 +46,8 @@ export default function Player() {
   const sounds = useRef<{ tick?: AudioPlayer; go?: AudioPlayer; done?: AudioPlayer }>({});
   const stateRef = useRef<PlayerState | null>(null);
   stateRef.current = state;
+  /** what happened, for the session row: ±15 s per drill, drills skipped early */
+  const statsRef = useRef<{ adjustSec: Record<string, number>; skippedSteps: Set<string>; skippedEx: Set<string> }>({ adjustSec: {}, skippedSteps: new Set(), skippedEx: new Set() });
 
   useEffect(() => {
     (async () => {
@@ -132,10 +134,40 @@ export default function Player() {
     setSwapOpen(false);
   };
 
-  const finish = async (feedback: SessionFeedback) => {
-    if (sessionId) await endSession(db, sessionId, feedback);
+  const finish = async (feedback: SessionFeedback | null, left = false) => {
+    const s = stateRef.current;
+    if (sessionId) {
+      const work = s ? s.steps.filter((st) => st.kind === 'work') : [];
+      const passed = s ? s.steps.slice(0, s.index).filter((st) => st.kind === 'work') : [];
+      const stats: SessionStats = {
+        elapsedSec: Math.round((s?.elapsedMs ?? 0) / 1000),
+        plannedSec: s ? totalTimelineSeconds(s.steps) : 0,
+        workTotal: work.length,
+        workDone: passed.filter((st) => st.kind === 'work' && !statsRef.current.skippedSteps.has(`${st.blockId}/${st.slotId}/${st.round}`)).length,
+        skipped: [...statsRef.current.skippedEx],
+        adjustSec: statsRef.current.adjustSec,
+        ...(left ? { left: true } : {}),
+      };
+      await endSession(db, sessionId, feedback, stats);
+    }
     if (router.canDismiss?.()) router.dismissAll();
     router.replace('/today');
+  };
+  /** ±15 s on whatever is running — a drill, a rest or a get-ready (owner 2026-12-18: flexibility on every time shown) */
+  const adjustTime = (sec: number) => {
+    Haptics.selectionAsync().catch(() => {});
+    const s = stateRef.current;
+    const st = s?.steps[s.index];
+    if (st?.kind === 'work') statsRef.current.adjustSec[st.exerciseId] = (statsRef.current.adjustSec[st.exerciseId] ?? 0) + sec;
+    act((x) => plus(x, sec));
+  };
+  /** skip, remembering a drill left before half its time */
+  const skipNow = () => {
+    Haptics.selectionAsync().catch(() => {});
+    const s = stateRef.current;
+    const st = s?.steps[s.index];
+    if (s && st?.kind === 'work' && s.remainingMs > (st.seconds * 1000) / 2) { statsRef.current.skippedSteps.add(`${st.blockId}/${st.slotId}/${st.round}`); statsRef.current.skippedEx.add(st.exerciseId); }
+    act(skip);
   };
 
   const step: Step | undefined = state?.steps[state.index];
@@ -184,21 +216,22 @@ export default function Player() {
   const timerState = !state.playing ? 'paused' : isRest ? 'rest' : 'work';
   const stepProgress = Math.max(0, Math.min(1, 1 - state.remainingMs / Math.max(1, step.seconds * 1000)));
   const canBackBlock = backBlock(state).state.index !== state.index;
+  const canSkipBlock = skipBlock(state).state.index !== state.index;
   const eyebrow = step.kind === 'work' ? `${step.label}${ex?.pattern ? ` · ${ex.pattern}` : ''}` : step.kind === 'rest' ? 'Rest' : step.kind === 'ready' ? 'Get ready' : step.label;
   const eyebrowColor = step.kind === 'work' && ex?.pattern ? patternColor[ex.pattern] : isRest ? colors.rest : colors.muted;
   const headline = isRest ? (ex ? `Next · ${ex.name}` : '') : ex?.name ?? '';
-  const confirmLeave = () => Alert.alert('Leave the workout?', undefined, [{ text: 'Keep going' }, { text: 'Leave', style: 'destructive', onPress: () => finish('right') }]);
+  const confirmLeave = () => Alert.alert('Leave the workout?', undefined, [{ text: 'Keep going' }, { text: 'Leave', style: 'destructive', onPress: () => finish(null, true) }]);
 
   return (
     <View style={styles.root}>
       <View style={[styles.top, { paddingTop: insets.top + 4 }]}>
         <IconButton icon="close" size={hit.min} onPress={confirmLeave} />
-        <SwipeNav style={styles.sectionPill} onNext={() => { if (step.kind !== 'done') { Haptics.selectionAsync().catch(() => {}); act(skipBlock); } }} onBack={() => { if (canBackBlock) { Haptics.selectionAsync().catch(() => {}); act(backBlock); } }}>
+        <SwipeNav style={styles.sectionPill} onNext={() => { if (canSkipBlock) { Haptics.selectionAsync().catch(() => {}); act(skipBlock); } }} onBack={() => { if (canBackBlock) { Haptics.selectionAsync().catch(() => {}); act(backBlock); } }}>
           <Pressable onPress={() => { Haptics.selectionAsync().catch(() => {}); act(backBlock); }} hitSlop={8} disabled={!canBackBlock} style={[styles.sectionArrow, !canBackBlock && { opacity: 0 }]} accessibilityLabel="Previous section">
             <DirectionalIcon name="play-back" size={16} color={colors.inkSoft} />
           </Pressable>
           <Text style={styles.blockText} numberOfLines={1}>{block?.name}{block && block.rounds > 1 && step.kind !== 'done' ? ` · ${step.round}/${block.rounds}` : ''}</Text>
-          <Pressable onPress={() => { Haptics.selectionAsync().catch(() => {}); act(skipBlock); }} hitSlop={8} disabled={step.kind === 'done'} style={[styles.sectionArrow, step.kind === 'done' && { opacity: 0 }]} accessibilityLabel="Next section">
+          <Pressable onPress={() => { Haptics.selectionAsync().catch(() => {}); act(skipBlock); }} hitSlop={8} disabled={!canSkipBlock} style={[styles.sectionArrow, !canSkipBlock && { opacity: 0 }]} accessibilityLabel="Next section">
             <DirectionalIcon name="play-forward" size={16} color={colors.inkSoft} />
           </Pressable>
         </SwipeNav>
@@ -214,7 +247,7 @@ export default function Player() {
       </View>
       <View style={styles.progress}><View style={[styles.progressFill, { width: `${elapsedFrac * 100}%` }]} /></View>
 
-      <SwipeNav onNext={() => act(skip)} onBack={() => act(back)} style={{ flex: 1 }}>
+      <SwipeNav onNext={skipNow} onBack={() => act(back)} style={{ flex: 1 }}>
         <View style={styles.stageWrap}>
           <View style={[styles.stage, { width: stageW, height: figH }]}>
             {clip ? <FigurePlayer clip={clip} width={stageW} height={figH} speed={1} playing={state.playing} /> : <View style={{ width: stageW, height: figH, backgroundColor: colors.surface }} />}
@@ -225,7 +258,11 @@ export default function Player() {
         <Animated.View key={state.index} entering={FadeIn.duration(220)} style={styles.middle}>
           <Text style={[styles.eyebrow, { color: eyebrowColor }]} numberOfLines={1}>{eyebrow}</Text>
           <Text style={styles.exName} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.78}>{headline}</Text>
-          <BigTimer seconds={secs} state={timerState} flash={flash} progress={stepProgress} size={timerSize} style={{ marginTop: space.xs }} />
+          <View style={styles.timerRow}>
+            <Chip label="−15 s" on={false} onPress={() => adjustTime(-15)} />
+            <BigTimer seconds={secs} state={timerState} flash={flash} progress={stepProgress} size={timerSize} />
+            <Chip label="+15 s" on={false} onPress={() => adjustTime(15)} />
+          </View>
           {!isRest && nextEx ? <Text style={styles.next} numberOfLines={1}>then · {nextEx.name}</Text> : <Text style={styles.next}> </Text>}
         </Animated.View>
       </SwipeNav>
@@ -239,13 +276,9 @@ export default function Player() {
         return <ExercisePicker visible title={`Swap "${tEx?.name ?? ''}" for…`} exercises={allEx} preferTags={tags} onPick={swapCurrent} onClose={() => setSwapOpen(false)} />;
       })()}
       <View style={[styles.controls, { paddingBottom: insets.bottom + space.m }]}>
-        {isRest ? (
-          <IconButton icon="add" label="15 s" size={hit.control} onPress={() => { Haptics.selectionAsync().catch(() => {}); act((s) => plus(s, 15)); }} />
-        ) : (
-          <IconButton icon="play-skip-back" size={hit.control} onPress={() => { Haptics.selectionAsync().catch(() => {}); act(back); }} onLongPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {}); act(backBlock); }} />
-        )}
+        <IconButton icon="play-skip-back" size={hit.control} onPress={() => { Haptics.selectionAsync().catch(() => {}); act(back); }} />
         <IconButton icon={state.playing ? 'pause' : 'play'} size={hit.primary} primary onPress={() => { Haptics.selectionAsync().catch(() => {}); act((s) => (s.playing ? pause(s) : play(s))); }} />
-        <IconButton icon="play-skip-forward" size={hit.control} onPress={() => { Haptics.selectionAsync().catch(() => {}); act(skip); }} onLongPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {}); act(skipBlock); }} />
+        <IconButton icon="play-skip-forward" size={hit.control} onPress={skipNow} />
       </View>
     </View>
   );
@@ -266,10 +299,11 @@ const styles = StyleSheet.create({
   progressFill: { height: 2, backgroundColor: colors.accent },
   stageWrap: { alignItems: 'center', paddingTop: space.m },
   stage: { borderRadius: radius.xl, overflow: 'hidden', backgroundColor: colors.paper },
-  middle: { flex: 1, alignItems: 'center', justifyContent: 'flex-start', paddingTop: space.m, paddingHorizontal: space.xl, gap: 2 },
+  middle: { flex: 1, alignItems: 'center', justifyContent: 'flex-start', paddingTop: space.m, paddingHorizontal: space.m, gap: 2 },
   eyebrow: { ...type.label, color: colors.muted, textAlign: 'center' },
   exName: { ...type.h2, color: colors.ink, textAlign: 'center' },
   next: { fontSize: 20, lineHeight: 26, fontWeight: '600', color: colors.muted, textAlign: 'center' },
+  timerRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: space.s, marginTop: space.xs, alignSelf: 'stretch' },
   controls: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: hit.gap, paddingHorizontal: space.l, paddingTop: space.s },
   doneTitle: { ...type.h1, color: colors.ink },
   doneMeta: { ...type.body, color: colors.muted },

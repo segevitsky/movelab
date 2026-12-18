@@ -1,5 +1,5 @@
 import { index, integer, primaryKey, real, sqliteTable, text } from 'drizzle-orm/sqlite-core';
-import type { FrameworkBlocks, GoalStage, Scene, SectionDrill, SessionFeedback, WorkoutInputs, WorkoutItem } from './types';
+import type { FrameworkBlocks, GoalStage, Scene, SectionDrill, SessionFeedback, SessionStats, WorkoutInputs, WorkoutItem } from './types';
 import type { Dosage, Equipment, Intensity, Muscle, Pattern, Slot, WorkoutTag } from './vocab';
 
 /** Architecture §7. JSON columns are typed via `$type`; the figure is a binary blob (see src/figure/codec). */
@@ -132,6 +132,8 @@ export const session = sqliteTable('session', {
   endedAt: integer('ended_at'),
   feedback: text('feedback').$type<SessionFeedback>(),
   perExercise: text('per_exercise', { mode: 'json' }).$type<Record<string, { feedback?: SessionFeedback; note?: string }>>(),
+  /** what actually happened: time, skips, ±15 s adjustments (2026-12-18) */
+  stats: text('stats', { mode: 'json' }).$type<SessionStats>(),
 });
 
 export type Exercise = typeof exercise.$inferSelect;

@@ -49,6 +49,23 @@ export type WorkoutInputs = { timeAvailableMin?: number; energy?: 'low' | 'mediu
 
 export type SessionFeedback = 'easy' | 'right' | 'hard';
 
+/** What actually happened in a session (owner 2026-12-18: "save it in the app's memory, discuss later"). */
+export type SessionStats = {
+  /** seconds actually spent in the player (work + rest) */
+  elapsedSec: number;
+  /** seconds the timeline planned */
+  plannedSec: number;
+  workTotal: number;
+  /** work steps that ran to their end (not skipped early) */
+  workDone: number;
+  /** exercise ids skipped before half their time */
+  skipped: string[];
+  /** seconds added (+) or taken away (−) per exercise with the ±15 s buttons */
+  adjustSec: Record<string, number>;
+  /** the user left before the end */
+  left?: boolean;
+};
+
 /** One fixed drill of a saved section. */
 export type SectionDrill = { exerciseId: string; dosage: Dosage };
 

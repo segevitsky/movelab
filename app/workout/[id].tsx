@@ -14,7 +14,7 @@ import { reorderDrills } from '../../src/db/builder';
 import { DragHandle, DraggableList } from '../../src/ui/DraggableList';
 import { GuidanceStrip } from '../../src/ui/Guidance';
 import { fingerprintOf, type ReportDrill } from '../../src/similarity';
-import { WORKOUT_TAGS, type WorkoutTag } from '../../src/db/vocab';
+import { WORKOUT_TAGS, type Dosage, type WorkoutTag } from '../../src/db/vocab';
 import type { Exercise } from '../../src/db/schema';
 import type { FrameworkSlot, WorkoutItem } from '../../src/db/types';
 import { itemSeconds } from '../../src/generator';
@@ -25,6 +25,7 @@ import { SectionBankSheet } from '../../src/ui/SectionBank';
 import { applySection, sectionDrills } from '../../src/db/sections';
 import { saveSectionPreset } from '../../src/db/sectionRepo';
 import { DrillRow } from '../../src/ui/DrillRow';
+import { DosageSheet } from '../../src/ui/DosageSheet';
 import { ExercisePicker } from '../../src/ui/ExercisePicker';
 import { WorkoutViewer, type ViewerEntry } from '../../src/ui/WorkoutViewer';
 import { SwipeRow } from '../../src/ui/SwipeRow';
@@ -55,6 +56,7 @@ export default function WorkoutScreen() {
   const [shareName, setShareName] = useState<{ initial: string } | null>(null); // sender name prompt before sharing
   const [sharing, setSharing] = useState(false);
   const [bankFor, setBankFor] = useState<string | null>(null); // blockId being replaced from the bank
+  const [doseFor, setDoseFor] = useState<{ blockId: string; slotId: string } | null>(null); // drill being dosed in the sheet
   const [name, setName] = useState('');
   const [desc, setDesc] = useState('');
   useEffect(() => { if (w) { setName(w.name ?? ''); setDesc(w.description ?? ''); } }, [w?.id]);
@@ -113,12 +115,8 @@ export default function WorkoutScreen() {
     save([...w.items, ...Array.from({ length: rounds }, (_, r) => ({ blockId, slotId, round: r + 1, exerciseId: ex.id, dosage, locked: true }))]);
     setPicker(null);
   };
-  const adjust = (blockId: string, slotId: string, dir: 1 | -1) =>
-    save(w.items.map((i) => {
-      if (key(i.blockId, i.slotId) !== key(blockId, slotId)) return i;
-      const value = i.dosage.type === 'time' ? Math.max(10, i.dosage.value + dir * 15) : Math.max(1, i.dosage.value + dir * 2);
-      return { ...i, dosage: { ...i.dosage, value } };
-    }));
+  const setDosage = (blockId: string, slotId: string, dosage: Dosage) =>
+    save(w.items.map((i) => (key(i.blockId, i.slotId) !== key(blockId, slotId) ? i : { ...i, dosage })));
   const total = w.items.reduce((s, i) => { const ex = byId.get(i.exerciseId); return s + itemSeconds(ex ? toGenExercise(ex) : undefined, i.dosage); }, 0);
   const breakOf = (b: { restBetweenRoundsSec?: number }) => w.inputs.restBetweenRoundsSec ?? b.restBetweenRoundsSec ?? 0;
   const confirmDelete = () => Alert.alert('Delete workout?', undefined, [{ text: 'Cancel' }, { text: 'Delete', style: 'destructive', onPress: () => deleteWorkout(db, w.id).then(() => router.back()) }]);
@@ -249,14 +247,19 @@ export default function WorkoutScreen() {
             const slot = block.slots.find((s) => s.id === en.slotId) ?? ({ id: en.slotId, tags: [...new Set(block.slots.flatMap((s) => s.tags))] } as FrameworkSlot);
             return [
               { label: 'Replace', icon: 'albums-outline', onPress: () => { setView(null); setPicker({ blockId: en.blockId, slotId: en.slotId, slot }); } },
-              { label: 'Less', icon: 'remove-circle-outline', onPress: () => adjust(en.blockId, en.slotId, -1) },
-              { label: 'More', icon: 'add-circle-outline', onPress: () => adjust(en.blockId, en.slotId, 1) },
+              { label: 'Dose', icon: 'timer-outline', onPress: () => setDoseFor({ blockId: en.blockId, slotId: en.slotId }) },
               { label: 'Card', icon: 'id-card-outline', onPress: () => { setView(null); router.push({ pathname: '/exercise/[id]', params: { id: en.exercise.id } }); } },
               { label: 'Remove', icon: 'trash-outline', destructive: true, onPress: () => { if (entries.length <= 1) setView(null); remove(en.blockId, en.slotId); } },
             ];
           }}
         />
       )}
+      {doseFor && (() => {
+        const it = w.items.find((i) => i.blockId === doseFor.blockId && i.slotId === doseFor.slotId && i.round === 1);
+        const ex = it ? byId.get(it.exerciseId) : undefined;
+        if (!it || !ex) return null;
+        return <DosageSheet visible name={ex.name} clip={clips.get(ex)} dosage={it.dosage} repSeconds={ex.repSeconds} onChange={(d) => setDosage(doseFor.blockId, doseFor.slotId, d)} onClose={() => setDoseFor(null)} />;
+      })()}
       <PromptSheet
         visible={!!saveFor}
         title="Save this section"

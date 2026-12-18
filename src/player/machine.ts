@@ -59,7 +59,9 @@ export function back(s: PlayerState): { state: PlayerState; events: PlayerEvent[
   const target = s.remainingMs < s.steps[s.index].seconds * 1000 - 2000 ? s.index : s.index - 1;
   return { state: enter(s, Math.max(0, target), events), events };
 }
-export const plus = (s: PlayerState, seconds = 15): PlayerState => (s.finished ? s : { ...s, remainingMs: s.remainingMs + seconds * 1000 });
+/** Add (or, with a negative number, take away) seconds on the current step. Never below one second: cutting a
+ *  step short is what skip is for, and a step must still end on its own beep. */
+export const plus = (s: PlayerState, seconds = 15): PlayerState => (s.finished ? s : { ...s, remainingMs: Math.max(1000, s.remainingMs + seconds * 1000) });
 
 /** Index of the current work step among all work steps (for "4 / 18"). */
 export function workProgress(s: PlayerState): { done: number; total: number } {
@@ -68,7 +70,6 @@ export function workProgress(s: PlayerState): { done: number; total: number } {
   return { done, total: work.length };
 }
 
-/** Jump to the first step of the next section (block); finishes if there is none. */
 /** Jump to the start of the current section; if already at its first step (or a "ready" step), to the start of the previous section. */
 export function backBlock(s: PlayerState): { state: PlayerState; events: PlayerEvent[] } {
   const events: PlayerEvent[] = [];
@@ -78,11 +79,17 @@ export function backBlock(s: PlayerState): { state: PlayerState; events: PlayerE
   const target = cur < s.index && blockAt(s.index) !== null ? cur : startOf(Math.max(0, cur - 1));
   return { state: enter(s, target, events), events };
 }
+/** Jump to the first step of the next section (block); no-op when there is none. */
 export function skipBlock(s: PlayerState): { state: PlayerState; events: PlayerEvent[] } {
   const events: PlayerEvent[] = [];
   const cur = s.steps[s.index];
   const curBlock = cur.kind === 'done' ? null : cur.blockId;
-  let target = s.steps.length - 1;
-  for (let i = s.index + 1; i < s.steps.length; i++) { const st = s.steps[i]; if (st.kind === 'done' || st.blockId !== curBlock) { target = i; break; } }
-  return { state: enter(s, target, events), events };
+  // only a real next section counts: with none left this is a no-op — a "next section" tap must never end the
+  // workout (owner 2026-12-18: "a click on next ends the workout")
+  for (let i = s.index + 1; i < s.steps.length; i++) {
+    const st = s.steps[i];
+    if (st.kind === 'done') break;
+    if (st.blockId !== curBlock) return { state: enter(s, i, events), events };
+  }
+  return { state: s, events };
 }

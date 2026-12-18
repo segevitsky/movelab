@@ -13,7 +13,8 @@ import { toGenExercise } from '../src/db/workoutRepo';
 import { useClipCache } from '../src/ui/useClipCache';
 import { Button, Chip, ChipRow, IconButton } from '../src/ui/Button';
 import { Divider, OptionRow, Screen, SectionHeader, Sheet } from '../src/ui/primitives';
-import { DrillRow, doseText } from '../src/ui/DrillRow';
+import { DrillRow } from '../src/ui/DrillRow';
+import { DosageSheet } from '../src/ui/DosageSheet';
 import { DragHandle, DraggableList } from '../src/ui/DraggableList';
 import { ExercisePicker } from '../src/ui/ExercisePicker';
 import { SectionBankSheet } from '../src/ui/SectionBank';
@@ -45,6 +46,7 @@ export default function BuildWorkout() {
   const [moveSheet, setMoveSheet] = useState<{ sec: string; i: number } | null>(null);
   const [addFor, setAddFor] = useState<{ sec: string; kind: 'library' | 'bank' } | null>(null);
   const [fwSheet, setFwSheet] = useState(false);
+  const [doseFor, setDoseFor] = useState<{ sec: string; i: number } | null>(null);
   const seeded = React.useRef(false);
 
   // seed the picked drills into the main section once the library is loaded
@@ -96,9 +98,7 @@ export default function BuildWorkout() {
   const reorder = (sec: string, from: number, to: number) => setPlaced((p) => { const l = [...(p[sec] ?? [])]; const [m] = l.splice(from, 1); l.splice(to, 0, m); return { ...p, [sec]: l }; });
   const moveTo = (fromSec: string, i: number, toSec: string) => setPlaced((p) => { const src = [...(p[fromSec] ?? [])]; const [m] = src.splice(i, 1); return { ...p, [fromSec]: src, [toSec]: [...(p[toSec] ?? []), m] }; });
   const remove = (sec: string, i: number) => setPlaced((p) => ({ ...p, [sec]: (p[sec] ?? []).filter((_, k) => k !== i) }));
-  const adjust = (sec: string, i: number, d: 1 | -1) => setPlaced((p) => ({ ...p, [sec]: (p[sec] ?? []).map((x, k) => (k !== i ? x : { ...x, dosage: { ...x.dosage, value: x.dosage.type === 'time' ? Math.max(10, x.dosage.value + d * 15) : Math.max(1, x.dosage.value + d * 2) } })) }));
-  const toggleType = (sec: string, i: number) => setPlaced((p) => ({ ...p, [sec]: (p[sec] ?? []).map((x, k) => (k !== i ? x : { ...x, dosage: x.dosage.type === 'time' ? { type: 'reps', value: 10, perSide: x.dosage.perSide } : { type: 'time', value: 45, perSide: x.dosage.perSide } })) }));
-  const togglePerSide = (sec: string, i: number) => setPlaced((p) => ({ ...p, [sec]: (p[sec] ?? []).map((x, k) => (k !== i ? x : { ...x, dosage: { ...x.dosage, perSide: !x.dosage.perSide } })) }));
+  const setDose = (sec: string, i: number, dosage: Placed['dosage']) => setPlaced((p) => ({ ...p, [sec]: (p[sec] ?? []).map((x, k) => (k !== i ? x : { ...x, dosage })) }));
 
   const reportDrills: ReportDrill[] = useMemo(() => sections.flatMap((sec) => (placed[sec.id] ?? []).map((p) => { const e = byId.get(p.exerciseId); return { id: p.exerciseId, name: e?.name ?? '?', sectionId: sec.id, sectionName: sec.name, pattern: e?.pattern ?? null, slots: e?.slots ?? [], fp: e ? fingerprintOf(e) : null, seconds: secondsOf(p.exerciseId, p.dosage) }; })), [sections, placed, byId]);
   const avoid = useMemo(() => reportDrills.map((d) => ({ id: d.id, name: d.name, fp: d.fp })), [reportDrills]);
@@ -199,24 +199,22 @@ export default function BuildWorkout() {
                 return (
                   <View key={`${p.exerciseId}-${i}`}>
                     {i > 0 ? <Divider /> : null}
-                    <View style={styles.doseRow}>
-                      <Text style={styles.doseName} numberOfLines={1}>{ex?.name ?? '?'}</Text>
-                      <View style={styles.doseTools}>
-                        <IconButton icon="remove" size={36} onPress={() => adjust(sec.id, i, -1)} />
-                        <Pressable onPress={() => toggleType(sec.id, i)} hitSlop={6} style={styles.dosePill}><Text style={styles.doseText}>{doseText(p.dosage)}</Text></Pressable>
-                        <IconButton icon="add" size={36} onPress={() => adjust(sec.id, i, 1)} />
-                        <Chip label="/ side" on={!!p.dosage.perSide} onPress={() => togglePerSide(sec.id, i)} />
-                      </View>
-                    </View>
+                    <DrillRow ex={ex} clip={clips.get(ex)} dosage={p.dosage} caption={`≈ ${secondsOf(p.exerciseId, p.dosage)} s`} onPress={() => setDoseFor({ sec: sec.id, i })} />
                   </View>
                 );
               })}
             </View>
           ))}
-          <Text style={styles.small}>Tap the dosage to switch between time and reps. Rests use the defaults (15 s between drills, 60 s between sections, 90 s between rounds); change them on the workout screen after saving.</Text>
+          <Text style={styles.small}>Tap a drill to dose it while it moves: for time or for reps, each side or not. Rests use the defaults (15 s between drills, 60 s between sections, 90 s between rounds); change them on the workout screen after saving.</Text>
         </View>
       )}
 
+      {doseFor && (() => {
+        const p = (placed[doseFor.sec] ?? [])[doseFor.i];
+        const ex = p ? byId.get(p.exerciseId) : undefined;
+        if (!p || !ex) return null;
+        return <DosageSheet visible name={ex.name} clip={clips.get(ex)} dosage={p.dosage} repSeconds={ex.repSeconds} onChange={(d) => setDose(doseFor.sec, doseFor.i, d)} onClose={() => setDoseFor(null)} />;
+      })()}
       <Sheet visible={!!moveSheet} onClose={() => setMoveSheet(null)} title="This drill">
         {moveSheet && sections.filter((s) => s.id !== moveSheet.sec).map((s) => <OptionRow key={s.id} icon="arrow-forward-outline" label={`Move to ${s.name}`} onPress={() => { moveTo(moveSheet.sec, moveSheet.i, s.id); setMoveSheet(null); }} />)}
         {moveSheet && <OptionRow icon="trash-outline" label="Remove from this workout" onPress={() => { remove(moveSheet.sec, moveSheet.i); setMoveSheet(null); }} />}
@@ -247,10 +245,5 @@ const styles = StyleSheet.create({
   tools: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   empty: { ...type.body, fontSize: 14, color: colors.muted, paddingVertical: space.s },
   nameInput: { ...type.h3, color: colors.ink, backgroundColor: colors.surface, borderRadius: radius.m, paddingHorizontal: space.m, minHeight: 48 },
-  doseRow: { paddingVertical: space.s, gap: 6 },
-  doseName: { ...type.bodyStrong, color: colors.ink },
-  doseTools: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  dosePill: { minWidth: 96, minHeight: 36, paddingHorizontal: space.m, borderRadius: radius.pill, backgroundColor: colors.surfaceAlt, alignItems: 'center', justifyContent: 'center' },
-  doseText: { ...type.bodyStrong, color: colors.ink, fontVariant: ['tabular-nums'] },
   footer: { flexDirection: 'row', alignItems: 'center', gap: space.s },
 });

@@ -3,6 +3,22 @@
 _What was done, when, and what is open. Newest first. Keep entries short; details live in the phase docs,
 `docs/06-design-direction.md` and the commit history (`git log --format='%ad %s' --date=short`)._
 
+## 2026-12-18 (Thursday) — player time flexibility, dosing with the drill in view, "next ends the workout"
+Owner's list after a week of use: ±15 s on every time during a workout; the builder's dose step "is not comfortable
+cause we can't see the drill"; "a click on next ends the workout which is probably a bug"; keep the how-was-it data.
+- **Player**: −15 s / +15 s chips flank the timer on every step (drill, rest, get-ready); never below one second
+  (`plus` clamps — cutting short is what skip is for). The long-press "jump a section" on the small skip/back
+  buttons is gone (a held tap on next with one section left ended the workout) and `skipBlock` is a no-op when
+  there is no next section (the section arrow hides). Tests for both.
+- **Dose with the drill moving** (`src/ui/DosageSheet.tsx`): the builder's Dose step lists drills as rows (figure,
+  dose, ≈ seconds) and a tap opens a sheet with the drill playing, For time / For reps, −/+ (5 s / 1 rep), presets,
+  "each side", and what it comes to in the workout (tempo from the reel when known). The saved-workout screen's
+  viewer got a "Dose" action opening the same sheet (replaces Less / More).
+- **Session memory** (`session.stats`, migration 0005): elapsed vs planned seconds, drills done vs total, drills
+  skipped before half their time, ±15 s per exercise, `left` when the workout was abandoned (feedback stays null
+  then; the generator already ignores sessions without feedback). Nothing reads it yet — "discuss later".
+- Xcode updated itself to 27B52 → the weekly re-sign took a full native rebuild (~1 h); profile to 2026-12-25.
+
 ## 2026-12-09 (Tuesday) — Android share-into fixed on the owner's wife's phone
 Owner: "i get it on the share menu but when sharing nothin happens. checked on two videos".
 - Reproduced on the emulator: sharing a reel link while MoveLab was already open brought it to the front on the

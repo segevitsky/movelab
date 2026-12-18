@@ -4,7 +4,7 @@ import { dosageFactors } from '../generator/feedback';
 import type { GenContext, GenExercise, GenGoal, GenWorkout, HistoryEntry, PairingEdge } from '../generator/types';
 import type { Db } from './index';
 import { exercise, framework, goal, pairing, session, sourceExercise, workout, type Exercise, type Framework } from './schema';
-import type { FrameworkBlocks, SessionFeedback, WorkoutInputs, WorkoutItem } from './types';
+import type { FrameworkBlocks, SessionFeedback, SessionStats, WorkoutInputs, WorkoutItem } from './types';
 import type { WorkoutTag } from './vocab';
 import { newId } from './repo';
 import { ALIKE_THRESHOLD, alikePairs, fingerprintOf } from '../similarity';
@@ -103,8 +103,9 @@ export async function startSession(db: Db, workoutId: string) {
   return id;
 }
 
-export async function endSession(db: Db, id: string, feedback: SessionFeedback, perExercise?: Record<string, { feedback?: SessionFeedback; note?: string }>) {
-  await db.update(session).set({ endedAt: Date.now(), feedback, perExercise: perExercise ?? null }).where(eq(session.id, id));
+/** feedback null = the user left without answering "how was it" (the generator ignores such sessions). */
+export async function endSession(db: Db, id: string, feedback: SessionFeedback | null, stats?: SessionStats, perExercise?: Record<string, { feedback?: SessionFeedback; note?: string }>) {
+  await db.update(session).set({ endedAt: Date.now(), feedback, perExercise: perExercise ?? null, stats: stats ?? null }).where(eq(session.id, id));
 }
 
 export async function toggleFavourite(db: Db, id: string, value: boolean) {

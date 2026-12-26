@@ -14,6 +14,7 @@ import { seedIfNeeded } from '../src/db/seed';
 import { colors } from '../src/ui/theme';
 import { importLabReels } from '../src/db/devImport';
 import Constants from 'expo-constants';
+import { SETTING_WELCOME_SEEN, getSetting } from '../src/db/settings';
 import { File, Paths } from 'expo-file-system';
 
 /** Share sheet → app (expo-sharing "share into"): a reel link opens Capture, a video opens Review. */
@@ -66,6 +67,7 @@ export default function Layout() {
   useEffect(() => {
     if (error) console.error('db: migration error', error);
     if (success) {
+      let autorouted = false;
       seedIfNeeded(db)
         .then(async () => {
           const tables = await db.all<{ name: string }>(sql`select name from sqlite_master where type = 'table' order by name`);
@@ -79,9 +81,15 @@ export default function Layout() {
             if (auto.exists) setTimeout(() => router.push({ pathname: '/review', params: { uri: auto.uri, title: 'autoreview.mp4' } }), 800);
             // drop a route name in Documents/autoroute.txt (e.g. "devshare") to open that screen on launch
             const route = new File(Paths.document, 'autoroute.txt');
-            if (route.exists) { const r = (await route.text()).trim(); if (r) setTimeout(() => router.push(`/${r}` as never), 800); }
+            if (route.exists) { const r = (await route.text()).trim(); if (r) { autorouted = true; setTimeout(() => router.push(`/${r}` as never), 800); } }
           }
           setSeeded(true);
+          // first launch: the welcome flow, unless the app was opened by a share or a dev hook
+          if (!autorouted && !(await getSetting(db, SETTING_WELCOME_SEEN))) {
+            let shared = false;
+            try { shared = Sharing.getSharedPayloads().length > 0; } catch {}
+            if (!shared) setTimeout(() => router.push('/welcome'), 600);
+          }
         })
         .catch((e) => console.error('seed failed', e));
     }
@@ -122,6 +130,7 @@ export default function Layout() {
       <Stack.Screen name="debug" options={{ title: 'Pose debug' }} />
       <Stack.Screen name="login" options={{ title: 'Instagram login (your session)' }} />
       <Stack.Screen name="figures" options={{ title: 'Figure renderer (Phase 2)' }} />
+      <Stack.Screen name="welcome" options={{ headerShown: false, presentation: 'fullScreenModal', gestureEnabled: false }} />
     </Stack>
     </>
   );

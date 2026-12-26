@@ -3,6 +3,18 @@
 _What was done, when, and what is open. Newest first. Keep entries short; details live in the phase docs,
 `docs/06-design-direction.md` and the commit history (`git log --format='%ad %s' --date=short`)._
 
+## 2026-12-26 (Friday) — first-launch welcome; landing page; sharp GIF export
+- **Welcome flow** (`app/welcome.tsx`): six swipeable screens shown once on first launch (setting `welcomeSeen`), the
+  figure moving on three of them (the owner's wall plank, the staff flow, the burpee loop, drawn live from bundled
+  captures). Opener "Every move you love, drawn."; then how to catch a move, the library, workouts, sharing with
+  "your people" (coaches and physios), and "Start with one move" landing in the Add sheet (`/library?add=…`). Skipped
+  when the app opens from a share or a dev hook. Dev tab ▸ Welcome ▸ "Show the welcome again".
+- **Landing page** (`~/Desktop/workspace/movelab-landing`, outside the repo): built with the Hallmark design skill
+  (theme Ink), reviewed by a fresh-eyes subagent, cut down at the owner's request to one hero screen aimed at
+  coaches and physios ("Your exercises, drawn for your people."). The figure is an 880 px GIF rendered by the app
+  through the new dev-only `app/devgif.tsx` route (any raw capture, any width → Documents/devgif.gif).
+- Re-signed 2026-12-18 (full rebuild after an Xcode update) and 2026-12-26; profile to 2027-01-02.
+
 ## 2026-12-18 (Thursday) — player time flexibility, dosing with the drill in view, "next ends the workout"
 Owner's list after a week of use: ±15 s on every time during a workout; the builder's dose step "is not comfortable
 cause we can't see the drill"; "a click on next ends the workout which is probably a bug"; keep the how-was-it data.

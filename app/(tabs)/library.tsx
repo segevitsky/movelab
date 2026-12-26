@@ -34,7 +34,7 @@ export default function Library() {
   const { data } = useLiveQuery(db.select().from(schema.exercise).orderBy(desc(schema.exercise.createdAt)));
   const f = useFilters();
   // deep link support: movelab:///library?pattern=push&slot=core&equipment=mat&text=...
-  const params = useLocalSearchParams<{ pattern?: string; slot?: string; equipment?: string; text?: string }>();
+  const params = useLocalSearchParams<{ pattern?: string; slot?: string; equipment?: string; text?: string; /** open the Add sheet on arrival (the welcome's last screen); a fresh value each time */ add?: string }>();
   React.useEffect(() => {
     if (params.pattern || params.slot || params.equipment || params.text) {
       f.set({ pattern: (params.pattern as typeof f.pattern) ?? null, slot: (params.slot as typeof f.slot) ?? null, equipment: (params.equipment as typeof f.equipment) ?? null, text: params.text ?? '' });
@@ -45,6 +45,8 @@ export default function Library() {
   const active = !!(f.pattern || f.slot || f.equipment || f.text);
   const [sheet, setSheet] = useState<SheetKind>(null);
   const [add, setAdd] = useState(false);
+  const addSeen = useRef<string | undefined>(undefined);
+  React.useEffect(() => { if (params.add && params.add !== addSeen.current) { addSeen.current = params.add; setAdd(true); } }, [params.add]);
   // long-press a card → its menu (owner, 2026-11-08: more than select mode)
   const [menu, setMenu] = useState<Exercise | null>(null);
   // select mode: long-press a card → tick cards → Build workout (order = the tray, drag to reorder)

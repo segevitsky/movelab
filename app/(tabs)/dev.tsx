@@ -177,6 +177,9 @@ export default function DevHome() {
         </View>
       </Section>
 
+      <Section icon="sparkles-outline" title="Welcome">
+        <Button title="Show the welcome again" icon="play-outline" secondary onPress={() => router.push('/welcome')} />
+      </Section>
       <Section icon="pulse-outline" title="Status">
         <StatusRow label="MediaPipe model" ok={model ? model.found : null} detail={model?.found ? `${(model.bytes / 1e6).toFixed(1)} MB` : model ? 'not found' : undefined} />
         <StatusRow label="ReplayKit" ok={recAvailable} detail={recAvailable ? 'available' : recAvailable === false ? 'unavailable' : undefined} />

@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Alert, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Alert, Modal, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { exportWorkoutPackage } from '../../src/db/workoutTransfer';
 import { shareWorkoutFile } from '../../src/export/workoutFile';
 import { shareWorkoutGif, type WorkoutGifSection } from '../../src/export/workoutGif';
@@ -57,6 +57,7 @@ export default function WorkoutScreen() {
   const [saveFor, setSaveFor] = useState<string | null>(null); // blockId being saved as a section
   const [shareName, setShareName] = useState<{ initial: string } | null>(null); // sender name prompt before sharing
   const [shareSheet, setShareSheet] = useState(false);
+  const [gifProgress, setGifProgress] = useState<number | null>(null); // 0..1 while the workout GIF renders
   const [sharing, setSharing] = useState(false);
   const [bankFor, setBankFor] = useState<string | null>(null); // blockId being replaced from the bank
   const [doseFor, setDoseFor] = useState<{ blockId: string; slotId: string } | null>(null); // drill being dosed in the sheet
@@ -118,8 +119,9 @@ export default function WorkoutScreen() {
         rounds: b.kind === 'rounds' ? (w.inputs.blockOverrides?.[b.id]?.rounds ?? b.rounds ?? 1) : 1,
         drills: entries.filter((en) => en.blockId === b.id).map((en) => ({ name: en.exercise.name, dose: doseText(en.dosage), clip: clips.get(en.exercise) ?? null })),
       }));
-      await shareWorkoutGif({ title: w.name?.trim() || fw.name, sender, minutes: Math.round(total / 60), sections });
-    } catch (e) { Alert.alert('Could not make the GIF', String(e)); } finally { setSharing(false); }
+      setGifProgress(0);
+      await shareWorkoutGif({ title: w.name?.trim() || fw.name, sender, minutes: Math.round(total / 60), sections }, { onProgress: (p) => { setGifProgress(p); if (p >= 1) setTimeout(() => setGifProgress(null), 300); } });
+    } catch (e) { Alert.alert('Could not make the GIF', String(e)); } finally { setSharing(false); setGifProgress(null); }
   };
   const ov = (blockId: string) => w.inputs.blockOverrides?.[blockId] ?? {};
   const setOv = (blockId: string, patch: { skipped?: boolean; rounds?: number }) => save(w.items, { ...w.inputs, blockOverrides: { ...(w.inputs.blockOverrides ?? {}), [blockId]: { ...ov(blockId), ...patch } } });
@@ -152,6 +154,9 @@ export default function WorkoutScreen() {
         <IconButton icon="share-outline" size={40} onPress={() => setShareSheet(true)} disabled={sharing} />
         <IconButton icon="person-outline" size={40} onPress={async () => setShareName({ initial: (await getSetting(db, SETTING_SENDER_NAME)) ?? '' })} />
       </View>
+      <Modal visible={gifProgress !== null} transparent animationType="fade" onRequestClose={() => {}}>
+        <View style={styles.progressWrap}><View style={styles.progressCard}><ActivityIndicator color={colors.accent} /><Text style={styles.progressText}>Drawing the workout… {Math.round((gifProgress ?? 0) * 100)} %</Text></View></View>
+      </Modal>
       <Sheet visible={shareSheet} onClose={() => setShareSheet(false)} title="Send this workout">
         <OptionRow icon="images-outline" label="To anyone, as a GIF" caption="Opens in WhatsApp, iMessage or mail. Every drill moves, with its sets or time. No app needed." onPress={() => { setShareSheet(false); shareGif(); }} />
         <OptionRow icon="document-outline" label="To a MoveLab user, as a file" caption="They open it in MoveLab and can play it with the timer" onPress={() => { setShareSheet(false); askShare(); }} />
@@ -325,6 +330,9 @@ export default function WorkoutScreen() {
 }
 
 const styles = StyleSheet.create({
+  progressWrap: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(0,0,0,0.45)' },
+  progressCard: { flexDirection: 'row', alignItems: 'center', gap: space.m, backgroundColor: colors.surface, borderRadius: radius.l, paddingHorizontal: space.xl, paddingVertical: space.l },
+  progressText: { ...type.bodyStrong, color: colors.ink, fontVariant: ['tabular-nums'] },
   h1Input: { ...type.h2, color: colors.ink, paddingVertical: 4 },
   descInput: { ...type.body, fontSize: 14, color: colors.inkSoft, paddingVertical: 2, minHeight: 22 },
   small: { ...type.caption, color: colors.muted },

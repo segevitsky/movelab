@@ -10,7 +10,7 @@ import * as Sharing from 'expo-sharing';
 import { Platform } from 'react-native';
 import { COLORS, drawFrame } from '../figure/draw';
 import { prepare, type FigureClip, type Prepared } from '../figure/prepare';
-import { encodeGifFrom } from './gif';
+import { encodeGifFromAsync } from './gif';
 
 export type WorkoutGifDrill = { name: string; dose: string; clip: FigureClip | null };
 export type WorkoutGifSection = { name: string; rounds: number; drills: WorkoutGifDrill[] };
@@ -74,8 +74,8 @@ function text(canvas: SkCanvas, s: string, x: number, y: number, f: SkFont, colo
   canvas.drawText(s, x + dx, y, paint, f);
 }
 
-/** Render the strip's frames and encode the GIF. Pure apart from Skia; returns the bytes. */
-export function renderWorkoutGif(spec: WorkoutGifSpec, opts: WorkoutGifOptions = {}): { bytes: Uint8Array; width: number; height: number } {
+/** Render the strip's frames and encode the GIF, yielding between frames so progress can show. Returns the bytes. */
+export async function renderWorkoutGif(spec: WorkoutGifSpec, opts: WorkoutGifOptions = {}): Promise<{ bytes: Uint8Array; width: number; height: number }> {
   const width = opts.width ?? 720;
   const fps = opts.fps ?? 10;
   const seconds = opts.seconds ?? 6;
@@ -129,14 +129,14 @@ export function renderWorkoutGif(spec: WorkoutGifSpec, opts: WorkoutGifOptions =
     opts.onProgress?.((j + 1) / count);
     return px;
   };
-  const bytes = encodeGifFrom(width, L.height, delayMs, count, frameAt);
+  const bytes = await encodeGifFromAsync(width, L.height, delayMs, count, frameAt);
   surface.dispose();
   return { bytes, width, height: L.height };
 }
 
 /** Write the GIF into the cache and return the file. */
 export async function workoutGifFile(spec: WorkoutGifSpec, opts: WorkoutGifOptions = {}): Promise<File> {
-  const { bytes } = renderWorkoutGif(spec, opts);
+  const { bytes } = await renderWorkoutGif(spec, opts);
   const safe = spec.title.replace(/[^\w֐-׿-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40) || 'workout';
   const file = new File(Paths.cache, `${safe}.gif`);
   if (file.exists) file.delete();

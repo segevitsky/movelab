@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, Alert, Modal, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Alert, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { exportWorkoutPackage } from '../../src/db/workoutTransfer';
 import { shareWorkoutFile } from '../../src/export/workoutFile';
 import { shareWorkoutGif, type WorkoutGifSection } from '../../src/export/workoutGif';
@@ -140,7 +140,12 @@ export default function WorkoutScreen() {
   const confirmDelete = () => Alert.alert('Delete workout?', undefined, [{ text: 'Cancel' }, { text: 'Delete', style: 'destructive', onPress: () => deleteWorkout(db, w.id).then(() => router.back()) }]);
 
   return (
-    <Screen scroll contentStyle={{ gap: space.m }} footer={<Button title={`Start · ${Math.round(total / 60)} min`} size="l" icon="play" onPress={() => router.push({ pathname: '/player/[workoutId]', params: { workoutId: w.id } })} />}>
+    <Screen scroll contentStyle={{ gap: space.m }} footer={<Button title={`Start · ${Math.round(total / 60)} min`} size="l" icon="play" onPress={() => router.push({ pathname: '/player/[workoutId]', params: { workoutId: w.id } })} />}
+      overlay={gifProgress !== null ? (
+        <View style={[StyleSheet.absoluteFill, styles.progressWrap]}>
+          <View style={styles.progressCard}><ActivityIndicator color={colors.accent} /><Text style={styles.progressText}>Drawing the workout… {Math.round(gifProgress * 100)} %</Text></View>
+        </View>
+      ) : undefined}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.s }}>
         <TextInput
           style={[styles.h1Input, { flex: 1 }]}
@@ -154,11 +159,8 @@ export default function WorkoutScreen() {
         <IconButton icon="share-outline" size={40} onPress={() => setShareSheet(true)} disabled={sharing} />
         <IconButton icon="person-outline" size={40} onPress={async () => setShareName({ initial: (await getSetting(db, SETTING_SENDER_NAME)) ?? '' })} />
       </View>
-      <Modal visible={gifProgress !== null} transparent animationType="fade" onRequestClose={() => {}}>
-        <View style={styles.progressWrap}><View style={styles.progressCard}><ActivityIndicator color={colors.accent} /><Text style={styles.progressText}>Drawing the workout… {Math.round((gifProgress ?? 0) * 100)} %</Text></View></View>
-      </Modal>
       <Sheet visible={shareSheet} onClose={() => setShareSheet(false)} title="Send this workout">
-        <OptionRow icon="images-outline" label="To anyone, as a GIF" caption="Opens in WhatsApp, iMessage or mail. Every drill moves, with its sets or time. No app needed." onPress={() => { setShareSheet(false); shareGif(); }} />
+        <OptionRow icon="images-outline" label="To anyone, as a GIF" caption="Opens in WhatsApp, iMessage or mail. Every drill moves, with its sets or time. No app needed." onPress={() => { setShareSheet(false); setTimeout(shareGif, 450); }} />
         <OptionRow icon="document-outline" label="To a MoveLab user, as a file" caption="They open it in MoveLab and can play it with the timer" onPress={() => { setShareSheet(false); askShare(); }} />
       </Sheet>
       <PromptSheet visible={!!shareName} title="Your name on shared workouts" placeholder="e.g. Dana, physio" initial={shareName?.initial ?? ''} confirm="Share" onConfirm={(t) => { setShareName(null); share(t); }} onClose={() => setShareName(null)} />
@@ -330,7 +332,7 @@ export default function WorkoutScreen() {
 }
 
 const styles = StyleSheet.create({
-  progressWrap: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(0,0,0,0.45)' },
+  progressWrap: { alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(0,0,0,0.45)', zIndex: 50 },
   progressCard: { flexDirection: 'row', alignItems: 'center', gap: space.m, backgroundColor: colors.surface, borderRadius: radius.l, paddingHorizontal: space.xl, paddingVertical: space.l },
   progressText: { ...type.bodyStrong, color: colors.ink, fontVariant: ['tabular-nums'] },
   h1Input: { ...type.h2, color: colors.ink, paddingVertical: 4 },

@@ -29,15 +29,16 @@ export function buildPalette(frames: RgbaFrame[], max = 256): Uint8Array {
   return pal;
 }
 
-/** Map RGBA pixels to palette indices (nearest colour, cached per 5-bit bin). */
-export function indexFrame(f: RgbaFrame, pal: Uint8Array, cache: Map<number, number>): Uint8Array {
+/** Map RGBA pixels to palette indices (nearest colour, cached per 5-bit bin in a 32 K lookup table). */
+export function indexFrame(f: RgbaFrame, pal: Uint8Array, cache: Map<number, number> | Int16Array): Uint8Array {
+  const lut = cache instanceof Int16Array ? cache : lutFromMap(cache);
   const n = f.length / 4;
   const out = new Uint8Array(n);
-  for (let p = 0; p < n; p++) {
-    const r = f[p * 4], g = f[p * 4 + 1], b = f[p * 4 + 2];
+  for (let p = 0, q = 0; p < n; p++, q += 4) {
+    const r = f[q], g = f[q + 1], b = f[q + 2];
     const key = ((r >> 3) << 10) | ((g >> 3) << 5) | (b >> 3);
-    let idx = cache.get(key);
-    if (idx === undefined) {
+    let idx = lut[key];
+    if (idx < 0) {
       let best = 0, bestD = Infinity;
       for (let i = 0; i < 256; i++) {
         const dr = pal[i * 3] - r, dg = pal[i * 3 + 1] - g, db = pal[i * 3 + 2] - b;
@@ -45,12 +46,17 @@ export function indexFrame(f: RgbaFrame, pal: Uint8Array, cache: Map<number, num
         if (d < bestD) { bestD = d; best = i; }
       }
       idx = best;
-      cache.set(key, idx);
+      lut[key] = idx;
+      if (cache instanceof Map) cache.set(key, idx);
     }
     out[p] = idx;
   }
   return out;
 }
+
+/** A fresh nearest-colour cache for one encode. */
+export function newIndexCache(): Int16Array { return new Int16Array(32768).fill(-1); }
+function lutFromMap(m: Map<number, number>): Int16Array { const l = newIndexCache(); for (const [k, v] of m) l[k] = v; return l; }
 
 /** GIF-flavoured LZW (variable code size, clear/EOI codes) of 8-bit indices, packed into 255-byte sub-blocks. */
 export function lzwEncode(indices: Uint8Array, minCodeSize = 8): Uint8Array {
@@ -62,7 +68,8 @@ export function lzwEncode(indices: Uint8Array, minCodeSize = 8): Uint8Array {
     bitCnt += size;
     while (bitCnt >= 8) { out.push(bitBuf & 255); bitBuf >>>= 8; bitCnt -= 8; }
   };
-  let dict = new Map<number, number>();
+  // dictionary: code for (prefix, c), prefix < 4096, c < 256 → one flat table, −1 = absent
+  const dict = new Int16Array(4096 * 256).fill(-1);
   let next = eoi + 1, codeSize = minCodeSize + 1;
   emit(clear, codeSize);
   if (indices.length === 0) { emit(eoi, codeSize); if (bitCnt > 0) out.push(bitBuf & 255); return pack(out); }
@@ -70,15 +77,15 @@ export function lzwEncode(indices: Uint8Array, minCodeSize = 8): Uint8Array {
   for (let i = 1; i < indices.length; i++) {
     const c = indices[i];
     const key = (prefix << 8) | c;
-    const found = dict.get(key);
-    if (found !== undefined) { prefix = found; continue; }
+    const found = dict[key];
+    if (found >= 0) { prefix = found; continue; }
     emit(prefix, codeSize);
     if (next < 4096) {
-      dict.set(key, next++);
+      dict[key] = next++;
       if (next > (1 << codeSize) && codeSize < 12) codeSize++;
     } else {
       emit(clear, codeSize);
-      dict = new Map();
+      dict.fill(-1);
       next = eoi + 1;
       codeSize = minCodeSize + 1;
     }
@@ -137,7 +144,7 @@ function samplePalette(count: number, frameAt: (i: number) => RgbaFrame) { retur
 
 /** Header, loop block, one image per `add`, trailer on `finish` — the GIF89a layout both encoders share. */
 function gifWriter(width: number, height: number, delayMs: number, pal: Uint8Array) {
-  const cache = new Map<number, number>();
+  const cache = newIndexCache();
   const parts: Uint8Array[] = [];
   const push = (...bytes: number[]) => parts.push(Uint8Array.from(bytes));
   const u16 = (v: number) => [v & 255, (v >> 8) & 255];

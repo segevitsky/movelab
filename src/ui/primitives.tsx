@@ -11,8 +11,10 @@ type IconName = React.ComponentProps<typeof Ionicons>['name'];
  * Screen: dark background, optional pinned footer (above the home indicator). `scroll` wraps the body in a
  * ScrollView with gutter padding; otherwise the body fills the screen (lists manage their own padding).
  */
-export function Screen({ children, footer, scroll, style, contentStyle }: {
+export function Screen({ children, footer, scroll, style, contentStyle, overlay }: {
   children: React.ReactNode; footer?: React.ReactNode; scroll?: boolean; style?: StyleProp<ViewStyle>; contentStyle?: StyleProp<ViewStyle>;
+  /** drawn over the whole screen (progress, a wash) — outside the scroll view so it stays put */
+  overlay?: React.ReactNode;
 }) {
   const insets = useSafeAreaInsets();
   const footerPad = footer ? 96 : 0;
@@ -26,6 +28,7 @@ export function Screen({ children, footer, scroll, style, contentStyle }: {
         children
       )}
       {footer ? <View style={[styles.footer, { paddingBottom: Math.max(insets.bottom, space.m) }]}>{footer}</View> : null}
+      {overlay ?? null}
     </View>
   );
 }

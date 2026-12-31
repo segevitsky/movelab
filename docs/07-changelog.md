@@ -3,6 +3,17 @@
 _What was done, when, and what is open. Newest first. Keep entries short; details live in the phase docs,
 `docs/06-design-direction.md` and the commit history (`git log --format='%ad %s' --date=short`)._
 
+## 2026-12-31 (Wednesday) — the no-app workout share
+Owner on trainer adoption: "the client must need nothing" → "i love the no app workout share do it now".
+- **Workout as one animated GIF** (`src/export/workoutGif.ts`): title, sender and length in a header, a label row per
+  section ("3 rounds" at the right), the drills two across, each figure moving on its own paper stage with its name
+  and sets or time under it, "Made with MoveLab" at the foot. 720 px wide, 10 fps, 6 s, about 2.5 MB for five drills;
+  opens inline in WhatsApp, iMessage, mail. Rendered by the same Skia `drawFrame` as the cards; skeletons only.
+- `encodeGifFrom` (`src/export/gif.ts`): frames produced on demand, palette sampled from three of them, so a tall
+  strip never holds every RGBA frame (4 MB each) at once; `encodeGif` now wraps it, test added.
+- Workout screen: the share icon opens a sheet — "To anyone, as a GIF" / "To a MoveLab user, as a file". Dev hook
+  `devgif?workout=<id>` renders a workout to Documents.
+
 ## 2026-12-26 (Friday) — first-launch welcome; landing page; sharp GIF export
 - **Welcome flow** (`app/welcome.tsx`): six swipeable screens shown once on first launch (setting `welcomeSeen`), the
   figure moving on three of them (the owner's wall plank, the staff flow, the burpee loop, drawn live from bundled

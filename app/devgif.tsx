@@ -5,6 +5,12 @@ import { File, Paths } from 'expo-file-system';
 import type { NormRect, PoseResult } from '../modules/pose';
 import { clipFromProcessed } from '../src/figure';
 import { exerciseGifFile } from '../src/export/exerciseGif';
+import { workoutGifFile, type WorkoutGifSection } from '../src/export/workoutGif';
+import { db, schema } from '../src/db';
+import { eq } from 'drizzle-orm';
+import { clipForExercise } from '../src/db/repo';
+import { getWorkout, workoutBlocks } from '../src/db/workoutRepo';
+import { doseText } from '../src/ui/DrillRow';
 import { processRange } from '../src/pipeline/edit';
 import { playbackWindow } from '../src/pipeline/playback';
 import { estimateFps, resample } from '../src/pipeline/resample';
@@ -17,12 +23,26 @@ import { colors } from '../src/ui/theme';
  *   devgif?raw=file:///…/Documents/captures/x.json&width=880
  */
 export default function DevGif() {
-  const { raw, width } = useLocalSearchParams<{ raw: string; width?: string }>();
+  const { raw, width, workout } = useLocalSearchParams<{ raw?: string; width?: string; workout?: string }>();
   const [status, setStatus] = useState('rendering…');
   useEffect(() => {
     (async () => {
       try {
-        const json = JSON.parse(await new File(raw).text()) as { crop?: NormRect | null; timeline?: { e: string; t: number; d: number; rec: number }[]; result: PoseResult };
+        if (workout) {
+          const w = await getWorkout(db, workout);
+          const blocks = w ? await workoutBlocks(db, w) : undefined;
+          if (!w || !blocks) throw new Error('workout not found');
+          const rows = await db.select().from(schema.exercise);
+          const byId = new Map(rows.map((e) => [e.id, e]));
+          const sections: WorkoutGifSection[] = blocks.blocks.map((b) => ({ name: b.name, rounds: b.kind === 'rounds' ? b.rounds ?? 1 : 1, drills: w.items.filter((i) => i.blockId === b.id && i.round === 1).map((i) => { const ex = byId.get(i.exerciseId); return { name: ex?.name ?? '?', dose: doseText(i.dosage), clip: ex ? clipForExercise(ex) : null }; }) }));
+          const file = await workoutGifFile({ title: w.name ?? 'Workout', sender: 'Segev', minutes: 24, sections }, { width: Number(width ?? 720), onProgress: (p) => setStatus(`rendering ${Math.round(p * 100)} %`) });
+          const out = new File(Paths.document, 'devgif-workout.gif');
+          if (out.exists) out.delete();
+          file.copy(out);
+          setStatus(`done: ${out.uri}`);
+          return;
+        }
+        const json = JSON.parse(await new File(raw!).text()) as { crop?: NormRect | null; timeline?: { e: string; t: number; d: number; rec: number }[]; result: PoseResult };
         const win = playbackWindow(json.timeline ?? []);
         const frames = json.result.frames.filter((fr) => fr.t >= win.start && fr.t <= (Number.isFinite(win.end) ? win.end - 0.3 : Infinity));
         const f0 = estimateFps(frames);
@@ -41,6 +61,6 @@ export default function DevGif() {
         setStatus(`failed: ${String(e)}`);
       }
     })();
-  }, [raw, width]);
+  }, [raw, width, workout]);
   return <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.bg, padding: 24 }}><Text style={{ color: colors.ink }}>{status}</Text></View>;
 }

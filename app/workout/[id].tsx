@@ -2,6 +2,8 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Alert, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { exportWorkoutPackage } from '../../src/db/workoutTransfer';
 import { shareWorkoutFile } from '../../src/export/workoutFile';
+import { shareWorkoutGif, type WorkoutGifSection } from '../../src/export/workoutGif';
+import { doseText } from '../../src/ui/DrillRow';
 import { getSetting, SETTING_SENDER_NAME, setSetting } from '../../src/db/settings';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { eq } from 'drizzle-orm';
@@ -54,6 +56,7 @@ export default function WorkoutScreen() {
   const [restSheet, setRestSheet] = useState<'drills' | 'sections' | null>(null);
   const [saveFor, setSaveFor] = useState<string | null>(null); // blockId being saved as a section
   const [shareName, setShareName] = useState<{ initial: string } | null>(null); // sender name prompt before sharing
+  const [shareSheet, setShareSheet] = useState(false);
   const [sharing, setSharing] = useState(false);
   const [bankFor, setBankFor] = useState<string | null>(null); // blockId being replaced from the bank
   const [doseFor, setDoseFor] = useState<{ blockId: string; slotId: string } | null>(null); // drill being dosed in the sheet
@@ -105,6 +108,19 @@ export default function WorkoutScreen() {
     } catch (e) { Alert.alert('Could not share', String(e)); } finally { setSharing(false); }
   };
   const askShare = async () => { const saved = await getSetting(db, SETTING_SENDER_NAME); if (saved) share(saved); else setShareName({ initial: '' }); };
+  /** The no-app share: one animated GIF of the whole workout, every drill's figure moving, sets or time under it. */
+  const shareGif = async () => {
+    setSharing(true);
+    try {
+      const sender = await getSetting(db, SETTING_SENDER_NAME);
+      const sections: WorkoutGifSection[] = fw.blocks.blocks.filter((b) => !w.inputs.blockOverrides?.[b.id]?.skipped).map((b) => ({
+        name: b.name,
+        rounds: b.kind === 'rounds' ? (w.inputs.blockOverrides?.[b.id]?.rounds ?? b.rounds ?? 1) : 1,
+        drills: entries.filter((en) => en.blockId === b.id).map((en) => ({ name: en.exercise.name, dose: doseText(en.dosage), clip: clips.get(en.exercise) ?? null })),
+      }));
+      await shareWorkoutGif({ title: w.name?.trim() || fw.name, sender, minutes: Math.round(total / 60), sections });
+    } catch (e) { Alert.alert('Could not make the GIF', String(e)); } finally { setSharing(false); }
+  };
   const ov = (blockId: string) => w.inputs.blockOverrides?.[blockId] ?? {};
   const setOv = (blockId: string, patch: { skipped?: boolean; rounds?: number }) => save(w.items, { ...w.inputs, blockOverrides: { ...(w.inputs.blockOverrides ?? {}), [blockId]: { ...ov(blockId), ...patch } } });
   const addExtra = (blockId: string, ex: Exercise) => {
@@ -133,9 +149,13 @@ export default function WorkoutScreen() {
           onBlur={() => (name.trim() || null) !== (w.name ?? null) && meta({ name: name.trim() || null })}
           returnKeyType="done"
         />
-        <IconButton icon="share-outline" size={40} onPress={askShare} disabled={sharing} />
+        <IconButton icon="share-outline" size={40} onPress={() => setShareSheet(true)} disabled={sharing} />
         <IconButton icon="person-outline" size={40} onPress={async () => setShareName({ initial: (await getSetting(db, SETTING_SENDER_NAME)) ?? '' })} />
       </View>
+      <Sheet visible={shareSheet} onClose={() => setShareSheet(false)} title="Send this workout">
+        <OptionRow icon="images-outline" label="To anyone, as a GIF" caption="Opens in WhatsApp, iMessage or mail. Every drill moves, with its sets or time. No app needed." onPress={() => { setShareSheet(false); shareGif(); }} />
+        <OptionRow icon="document-outline" label="To a MoveLab user, as a file" caption="They open it in MoveLab and can play it with the timer" onPress={() => { setShareSheet(false); askShare(); }} />
+      </Sheet>
       <PromptSheet visible={!!shareName} title="Your name on shared workouts" placeholder="e.g. Dana, physio" initial={shareName?.initial ?? ''} confirm="Share" onConfirm={(t) => { setShareName(null); share(t); }} onClose={() => setShareName(null)} />
       <TextInput
         style={styles.descInput}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildPalette, encodeGif, indexFrame, lzwEncode } from './gif';
+import { buildPalette, encodeGif, encodeGifFrom, indexFrame, lzwEncode } from './gif';
 
 /** Reference GIF-LZW decoder (for the test only). */
 function lzwDecode(blocks: Uint8Array, minCodeSize: number, expected: number): number[] {
@@ -87,5 +87,19 @@ describe('gif encoder', () => {
     let descriptors = 0;
     for (let i = 0; i < gif.length - 8; i++) if (gif[i] === 0x21 && gif[i + 1] === 0xf9 && gif[i + 2] === 4 && gif[i + 8] === 0x2c) descriptors++;
     expect(descriptors).toBe(2);
+  });
+});
+
+describe('encodeGifFrom', () => {
+  it('produces the same bytes as encodeGif when given the same palette, without holding the frames', () => {
+    const w = 8, h = 6;
+    const frames = [0, 1, 2].map((k) => { const f = new Uint8Array(w * h * 4); for (let p = 0; p < w * h; p++) { f[p * 4] = (p * 7 + k * 40) & 255; f[p * 4 + 1] = 120; f[p * 4 + 2] = 30; f[p * 4 + 3] = 255; } return f; });
+    const a = encodeGif(frames, w, h, 100);
+    const b = encodeGifFrom(w, h, 100, frames.length, (i) => frames[i], buildPalette(frames));
+    expect(b.length).toBe(a.length);
+    expect(Array.from(b)).toEqual(Array.from(a));
+    const c = encodeGifFrom(w, h, 100, frames.length, (i) => frames[i]);
+    expect(String.fromCharCode(...c.slice(0, 6))).toBe('GIF89a');
+    expect(c[c.length - 1]).toBe(0x3b);
   });
 });

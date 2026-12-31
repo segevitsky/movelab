@@ -105,7 +105,15 @@ function pack(bytes: number[]): Uint8Array {
 
 /** Encode RGBA frames (all width×height) into an infinitely looping GIF. `delayMs` per frame (≥ 20 ms in practice). */
 export function encodeGif(frames: RgbaFrame[], width: number, height: number, delayMs: number): Uint8Array {
-  const pal = buildPalette(frames);
+  return encodeGifFrom(width, height, delayMs, frames.length, (i) => frames[i], buildPalette(frames));
+}
+
+/**
+ * Same GIF, frames produced on demand so a long or large export never holds every RGBA frame at once (a workout
+ * strip at 720 px wide is ~4 MB a frame). The palette is sampled from a few frames unless one is given.
+ */
+export function encodeGifFrom(width: number, height: number, delayMs: number, count: number, frameAt: (i: number) => RgbaFrame, palette?: Uint8Array): Uint8Array {
+  const pal = palette ?? buildPalette([0, Math.floor(count / 2), Math.max(0, count - 1)].filter((v, i, a) => a.indexOf(v) === i).map((i) => frameAt(i)));
   const cache = new Map<number, number>();
   const parts: Uint8Array[] = [];
   const push = (...bytes: number[]) => parts.push(Uint8Array.from(bytes));
@@ -116,8 +124,8 @@ export function encodeGif(frames: RgbaFrame[], width: number, height: number, de
   // NETSCAPE2.0 loop forever
   push(0x21, 0xff, 0x0b, 0x4e, 0x45, 0x54, 0x53, 0x43, 0x41, 0x50, 0x45, 0x32, 0x2e, 0x30, 0x03, 0x01, 0, 0, 0);
   const delay = Math.max(2, Math.round(delayMs / 10));
-  for (const f of frames) {
-    const idx = indexFrame(f, pal, cache);
+  for (let i = 0; i < count; i++) {
+    const idx = indexFrame(frameAt(i), pal, cache);
     // graphic control extension: no disposal, no transparency
     push(0x21, 0xf9, 0x04, 0x00, ...u16(delay), 0, 0);
     // image descriptor (no local colour table)
